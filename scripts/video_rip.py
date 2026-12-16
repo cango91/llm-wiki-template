@@ -39,8 +39,8 @@ force speaker diarization on or off, overriding a profile's ``diarize`` default.
 
 Requirements (see requirements-video.txt):
   yt-dlp, ffmpeg, ffprobe, mlx-whisper
-  mlx-serve (or any OpenAI-compatible endpoint via models.local.toml [video]
-  base_url) with:
+  mlx-serve (endpoint configurable via models.local.toml [video] base_url or
+  [server] base_url, or MLX_SERVE_URL) with:
     - a vision chat model (auto-selected by capability + residency; the
       preference order is overridable via models.local.toml [video]
       vision_preference — see models.example.toml)
@@ -86,7 +86,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import channel_profiles
-from wiki_common import load_models_local
+from wiki_common import load_models_local, openai_api_url
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RAW_SOURCES = REPO_ROOT / "raw" / "sources"
@@ -101,9 +101,15 @@ def _video_overrides() -> dict:
 
 
 def _mlx_base_url() -> str:
-    base = str(_video_overrides().get("base_url") or "").strip()
-    if not base:
-        base = os.environ.get("MLX_SERVE_URL", "http://127.0.0.1:11234")
+    cfg = load_models_local()
+    video_cfg = cfg.get("video") if isinstance(cfg.get("video"), dict) else {}
+    server_cfg = cfg.get("server") if isinstance(cfg.get("server"), dict) else {}
+    base = (
+        str(video_cfg.get("base_url") or "").strip()
+        or str(server_cfg.get("base_url") or "").strip()
+        or os.environ.get("MLX_SERVE_URL", "").strip()
+        or "http://127.0.0.1:11234"
+    )
     return base.rstrip("/")
 
 
@@ -178,8 +184,16 @@ def display_path(path: Path) -> str:
         return str(path)
 
 
+def _mlx_url(path: str) -> str:
+    p = "/" + path.lstrip("/")
+    if p.startswith("/v1/") or p == "/v1":
+        return openai_api_url(MLX, p)
+    base = MLX[:-3] if MLX.endswith("/v1") else MLX
+    return base + p
+
+
 def http_json(path: str, body: dict | None = None, timeout: int = 120) -> dict:
-    url = MLX + path
+    url = _mlx_url(path)
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(
         url,
@@ -215,7 +229,7 @@ def post_multipart(
     parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
     body = b"".join(parts)
     req = urllib.request.Request(
-        MLX + path,
+        _mlx_url(path),
         data=body,
         headers={"content-type": f"multipart/form-data; boundary={boundary}"},
         method="POST",

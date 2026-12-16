@@ -26,11 +26,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import shutil
 import stat
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -64,11 +66,29 @@ def fail(msg: str) -> None:
     print(f"  fail {msg}")
 
 
+def _api_url(base: str, path: str) -> str:
+    """Join an OpenAI-compatible base URL with an API path without doubling `/v1`."""
+    b = base.strip().rstrip("/")
+    p = "/" + path.lstrip("/")
+    if b.endswith("/v1") and (p == "/v1" or p.startswith("/v1/")):
+        p = p[3:] or "/"
+    return b + p
+
+
+def _is_loopback(url: str) -> bool:
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
+def is_apple_silicon() -> bool:
+    return sys.platform == "darwin" and platform.machine().lower() in ("arm64", "aarch64")
+
+
 # --------------------------------------------------------------------------- #
 # 1. Model server detection
 # --------------------------------------------------------------------------- #
 def probe_models(base: str, api_key: str | None, timeout: float = 2.5) -> dict | None:
-    req = urllib.request.Request(base.rstrip("/") + "/v1/models")
+    req = urllib.request.Request(_api_url(base, "/v1/models"))
     if api_key:
         req.add_header("authorization", f"Bearer {api_key}")
     try:
@@ -90,19 +110,24 @@ def first_vision_model(data: dict | None) -> str:
 
 def detect_server() -> tuple[str, str, str, str | None] | None:
     """Return (label, base_url, vision_model, api_key) for the first live server."""
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
-    env_base = os.environ.get("MLX_SERVE_URL", "").strip() or os.environ.get(
-        "OPENAI_BASE_URL", ""
-    ).strip()
-    candidates: list[tuple[str, str]] = []
-    if env_base:
-        label = "mlx-serve" if os.environ.get("MLX_SERVE_URL") else "openai-compatible"
-        candidates.append((label, env_base.rstrip("/")))
-    candidates.extend(DETECT_CANDIDATES)
-    for label, base in candidates:
-        data = probe_models(base, api_key)
+    env_key = os.environ.get("OPENAI_API_KEY", "").strip() or None
+    mlx_env = os.environ.get("MLX_SERVE_URL", "").strip()
+    openai_env = os.environ.get("OPENAI_BASE_URL", "").strip()
+
+    # Each candidate is (label, base_url, key_to_send)
+    candidates: list[tuple[str, str, str | None]] = []
+    if mlx_env:
+        candidates.append(("mlx-serve", mlx_env.rstrip("/"), None))
+    elif openai_env:
+        candidates.append(("openai-compatible", openai_env.rstrip("/"), env_key))
+    for label, base in DETECT_CANDIDATES:
+        candidates.append((label, base, None))
+
+    for label, base, key in candidates:
+        probe_key = key if (key and (label == "openai-compatible" or not _is_loopback(base))) else None
+        data = probe_models(base, probe_key)
         if data is not None:
-            return label, base.rstrip("/"), first_vision_model(data), api_key
+            return label, base.rstrip("/"), first_vision_model(data), probe_key
     return None
 
 
@@ -118,8 +143,8 @@ def write_models_local(label: str, base: str, vision_model: str, api_key: str | 
     if api_key:
         lines.append('api_key_env = "OPENAI_API_KEY"')
     else:
-        lines.append("# api_key = \"\"")
-        lines.append('api_key_env = "OPENAI_API_KEY"')
+        lines.append('# api_key = ""')
+        lines.append('# api_key_env = "OPENAI_API_KEY"')
     lines += ["", "[vision]"]
     if vision_model:
         lines.append(f'model = "{vision_model}"')
@@ -270,29 +295,81 @@ def step_lint(python: Path | None) -> int:
     return proc.returncode
 
 
+def selected_requirements(
+    *,
+    install_all: bool = False,
+    with_webrip: bool = False,
+    with_pdf: bool = False,
+    with_video: bool = False,
+    apple_silicon: bool | None = None,
+) -> tuple[list[str], list[str]]:
+    """Return ``(extra_requirements, warnings)`` for the current platform.
+
+    ``--all`` installs webrip + pdf everywhere and adds ``requirements-video.txt``
+    (which depends on Apple Silicon ``mlx-whisper``) only on macOS arm64.
+    Explicit ``--with-video`` is always honored (with a warning off Apple Silicon).
+    """
+    on_apple_silicon = is_apple_silicon() if apple_silicon is None else apple_silicon
+    extras: list[str] = []
+    warnings: list[str] = []
+    if install_all or with_webrip:
+        extras.append("requirements-webrip.txt")
+    if install_all or with_pdf:
+        extras.append("requirements-pdf.txt")
+    if with_video:
+        if not on_apple_silicon:
+            warnings.append(
+                "requirements-video.txt needs Apple Silicon (mlx-whisper); installing as requested"
+            )
+        extras.append("requirements-video.txt")
+    elif install_all:
+        if on_apple_silicon:
+            extras.append("requirements-video.txt")
+        else:
+            warnings.append(
+                "skipped requirements-video.txt (optional Apple Silicon mlx-whisper pipeline)"
+            )
+    return extras, warnings
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="One-shot setup for a fresh local-llm-wiki checkout.")
     ap.add_argument("--force", action="store_true", help="rewrite models.local.toml even if it exists")
     ap.add_argument("--no-venv", action="store_true", help="skip .venv creation / pip installs")
     ap.add_argument("--with-webrip", action="store_true", help="also install requirements-webrip.txt")
     ap.add_argument("--with-pdf", action="store_true", help="also install requirements-pdf.txt")
-    ap.add_argument("--with-video", action="store_true", help="also install requirements-video.txt")
-    ap.add_argument("--all", action="store_true", help="install all requirements files")
+    ap.add_argument("--with-video", action="store_true", help="also install requirements-video.txt (Apple Silicon)")
+    ap.add_argument(
+        "--all",
+        action="store_true",
+        help="install webrip + pdf requirements (+ video on Apple Silicon)",
+    )
     ap.add_argument("--skip-lint", action="store_true", help="skip the final lint gate")
     args = ap.parse_args(argv)
 
-    extras: list[str] = []
-    if args.all or args.with_webrip:
-        extras.append("requirements-webrip.txt")
-    if args.all or args.with_pdf:
-        extras.append("requirements-pdf.txt")
-    if args.all or args.with_video:
-        extras.append("requirements-video.txt")
+    extras, req_warnings = selected_requirements(
+        install_all=args.all,
+        with_webrip=args.with_webrip,
+        with_pdf=args.with_pdf,
+        with_video=args.with_video,
+    )
 
     step_models(args.force)
     step_hooks()
     step_tools()
-    python = None if args.no_venv else step_venv(extras)
+    if args.no_venv:
+        print("4/6 python environment")
+        existing = VENV / "bin" / "python"
+        if existing.exists():
+            ok(f"skipped (--no-venv); using existing {existing}")
+            python = existing
+        else:
+            ok("skipped (--no-venv)")
+            python = None
+    else:
+        for msg in req_warnings:
+            warn(msg)
+        python = step_venv(extras)
     if not args.skip_lint:
         step_reindex(python)
     lint_rc = 0 if args.skip_lint else step_lint(python)

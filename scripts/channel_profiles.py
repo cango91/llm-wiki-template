@@ -17,8 +17,6 @@ across every future episode instead of being re-derived per session.
 
 See ``scripts/channels/example.yaml`` for a worked example.
 
-Inspired by GenericAgent's crystallized memories / SOPs.
-
 Usage (from the repo root)::
 
     from channel_profiles import find_profile, asr_prompt, prompt_block

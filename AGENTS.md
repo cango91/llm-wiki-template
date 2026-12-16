@@ -169,7 +169,8 @@ Global synthesis: main themes, what the wiki covers, open questions, known contr
 ### Setup (fresh machine)
 
 ```bash
-python3 scripts/init_wiki.py --all   # detect models, install hooks, .venv, lint gate
+python3 scripts/init_wiki.py --with-webrip --with-pdf   # detect models, install hooks, .venv, lint gate
+# Or pass --all (auto-skips the Apple Silicon video stack on Linux/Windows/Intel Macs)
 ```
 
 ### Web ingest (URL sources)
@@ -251,8 +252,8 @@ Fallbacks:
 ### Video ingest (YouTube URL — optional, Apple Silicon)
 
 Optional pipeline: needs macOS with Apple Silicon, `mlx-whisper`, `ffmpeg`, and an
-OpenAI-compatible mlx-serve endpoint (or any endpoint via `models.local.toml`
-`[video] base_url`). The rest of the harness works without it.
+`mlx-serve` endpoint (configured via `models.local.toml` `[video] base_url`,
+`[server] base_url`, or `MLX_SERVE_URL`). The rest of the harness works without it.
 
 Why a two-stage pipeline: a single omni model can see and hear the video, but on
 20–30 minute multi-speaker YouTube content it tends to drift on strict speaker

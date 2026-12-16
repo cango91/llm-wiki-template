@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import yaml
 
@@ -261,24 +262,59 @@ def load_models_local(path: Path | None = None) -> dict[str, dict[str, Any]]:
     return {k: (v if isinstance(v, dict) else {}) for k, v in data.items()}
 
 
+def openai_api_url(base_url: str, path: str) -> str:
+    """Join an OpenAI-compatible base URL with an API path without doubling ``/v1``.
+
+    Accepts base URLs with or without a trailing ``/v1`` (e.g.
+    ``http://127.0.0.1:11234``, ``http://127.0.0.1:11434/v1``,
+    ``https://api.openai.com/v1``) and paths like ``/v1/models`` or
+    ``/v1/chat/completions``.
+    """
+    base = base_url.strip().rstrip("/")
+    p = "/" + path.lstrip("/")
+    if base.endswith("/v1") and (p == "/v1" or p.startswith("/v1/")):
+        p = p[3:] or "/"
+    return base + p
+
+
+def is_loopback_url(url: str) -> bool:
+    """Return True if ``url`` points to a local loopback host."""
+    host = (urlparse(url).hostname or "").lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
 def resolve_vision_endpoint() -> tuple[str, str | None]:
     """Return ``(base_url, api_key)`` for an OpenAI-compatible vision endpoint.
 
-    Precedence: models.local.toml ``[server]`` (base_url, api_key, or the env
-    var named by api_key_env), then ``MLX_SERVE_URL``, ``OPENAI_BASE_URL``, and
-    finally ``http://127.0.0.1:11234``. The API key additionally falls back to
-    ``OPENAI_API_KEY``.
+    Precedence: models.local.toml ``[server]`` (``base_url``, ``api_key``, or
+    the env var named by ``api_key_env``), then ``MLX_SERVE_URL``,
+    ``OPENAI_BASE_URL``, and finally ``http://127.0.0.1:11234``.
+
+    ``OPENAI_API_KEY`` is only used automatically when ``api_key_env`` is
+    explicitly set in ``[server]`` or when the resolved endpoint is non-loopback
+    (or came from ``OPENAI_BASE_URL``), so a shell key is not sent to local
+    servers like mlx-serve or Ollama by accident.
     """
     server = load_models_local().get("server", {})
+    from_openai_env = False
     base = str(server.get("base_url") or "").strip()
     if not base:
-        base = os.environ.get("MLX_SERVE_URL", "").strip() or os.environ.get(
-            "OPENAI_BASE_URL", ""
-        ).strip()
+        mlx_env = os.environ.get("MLX_SERVE_URL", "").strip()
+        openai_env = os.environ.get("OPENAI_BASE_URL", "").strip()
+        if mlx_env:
+            base = mlx_env
+        elif openai_env:
+            base = openai_env
+            from_openai_env = True
     if not base:
         base = "http://127.0.0.1:11234"
+    base = base.rstrip("/")
+
     key = str(server.get("api_key") or "").strip()
     if not key:
-        env_name = str(server.get("api_key_env") or "OPENAI_API_KEY").strip()
-        key = os.environ.get(env_name, "").strip() or os.environ.get("OPENAI_API_KEY", "").strip()
-    return base.rstrip("/"), (key or None)
+        env_name = str(server.get("api_key_env") or "").strip()
+        if env_name:
+            key = os.environ.get(env_name, "").strip()
+        elif from_openai_env or not is_loopback_url(base):
+            key = os.environ.get("OPENAI_API_KEY", "").strip()
+    return base, (key or None)

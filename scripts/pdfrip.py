@@ -38,7 +38,7 @@ from pathlib import Path
 from pdf2image import convert_from_path
 from PIL import Image
 
-from wiki_common import load_models_local, resolve_vision_endpoint
+from wiki_common import load_models_local, openai_api_url, resolve_vision_endpoint
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RAW_SOURCES = REPO_ROOT / "raw" / "sources"
@@ -77,24 +77,34 @@ def display_path(path: Path) -> str:
 
 
 def list_models(base: str, api_key: str | None = None) -> dict:
-    req = urllib.request.Request(base + "/v1/models")
+    req = urllib.request.Request(openai_api_url(base, "/v1/models"))
     if api_key:
         req.add_header("authorization", f"Bearer {api_key}")
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
 
-def pick_vision_model(base: str, api_key: str | None = None) -> str:
+def pick_vision_model(
+    base: str,
+    api_key: str | None = None,
+    *,
+    use_configured: bool = True,
+) -> str:
     """Pick a vision model: models.local.toml [vision] model, else server autodetect.
+
+    When ``use_configured`` is False (e.g. ``--base-url`` overrode the server in
+    ``models.local.toml``), the configured model id is skipped so a local model
+    name is not sent to a different endpoint.
 
     mlx-serve advertises ``capabilities`` / ``input_modalities`` / ``state`` per
     model; plain OpenAI-compatible servers (Ollama, LM Studio, OpenAI) do not,
     in which case the first listed model is the best guess — set an explicit
-    model in models.local.toml when that matters.
+    model in models.local.toml (or pass ``--model``) when that matters.
     """
-    configured = str((load_models_local().get("vision") or {}).get("model") or "").strip()
-    if configured:
-        return configured
+    if use_configured:
+        configured = str((load_models_local().get("vision") or {}).get("model") or "").strip()
+        if configured:
+            return configured
     data = list_models(base, api_key).get("data", [])
     ready: list[str] = []
     fallback: list[str] = []
@@ -167,7 +177,7 @@ def transcribe_page(
     prompt: str,
     max_tokens: int,
     api_key: str | None = None,
-    reasoning_effort: str | None = "none",
+    reasoning_effort: str | None = None,
 ) -> str:
     data = base64.b64encode(image.read_bytes()).decode("ascii")
     body: dict = {
@@ -194,7 +204,7 @@ def transcribe_page(
     if api_key:
         headers["authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(
-        base + "/v1/chat/completions",
+        openai_api_url(base, "/v1/chat/completions"),
         data=json.dumps(body).encode("utf-8"),
         headers=headers,
         method="POST",
@@ -228,8 +238,8 @@ def main() -> int:
     ap.add_argument("--api-key", help="bearer token (default: models.local.toml [server] api_key, else OPENAI_API_KEY)")
     ap.add_argument(
         "--reasoning-effort",
-        default="none",
-        help="reasoning_effort for the request; pass '' to omit (mlx-serve default: none)",
+        default=None,
+        help="optional reasoning_effort for the request (default: models.local.toml [vision] reasoning_effort, else omitted; pass 'none' for mlx-serve thinking models)",
     )
     ap.add_argument("--max-tokens", type=int, default=8192)
     ap.add_argument("--prompt", default=DEFAULT_PROMPT)
@@ -280,13 +290,26 @@ def main() -> int:
         print(f"rasterized {len(pages)} page(s) to {out_dir}", flush=True)
 
     base_url, api_key = resolve_vision_endpoint()
+    base_overridden = bool(args.base_url)
     if args.base_url:
         base_url = args.base_url.rstrip("/")
     if args.api_key:
         api_key = args.api_key
 
+    if args.reasoning_effort is not None:
+        reasoning_effort = args.reasoning_effort.strip() or None
+    elif not base_overridden:
+        cfg_effort = str((load_models_local().get("vision") or {}).get("reasoning_effort") or "").strip()
+        reasoning_effort = cfg_effort or None
+    else:
+        reasoning_effort = None
+
     try:
-        model = args.model or ("none" if args.raster_only else pick_vision_model(base_url, api_key))
+        model = args.model or (
+            "none"
+            if args.raster_only
+            else pick_vision_model(base_url, api_key, use_configured=not base_overridden)
+        )
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -325,7 +348,7 @@ def main() -> int:
                     args.prompt,
                     args.max_tokens,
                     api_key,
-                    args.reasoning_effort or None,
+                    reasoning_effort,
                 )
             except Exception as e:
                 print(f"error: transcription failed for page {page_no}: {e}", file=sys.stderr)

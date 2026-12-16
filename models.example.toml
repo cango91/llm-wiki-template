@@ -10,16 +10,17 @@
 # init_wiki.py do it.
 
 [server]
-# Base URL of an OpenAI-compatible server.
-# Detected defaults, in order: MLX_SERVE_URL, http://127.0.0.1:11234
-# (mlx-serve), http://127.0.0.1:11434/v1 (Ollama), http://127.0.0.1:1234/v1
-# (LM Studio), OPENAI_BASE_URL.
+# Base URL of an OpenAI-compatible server (with or without trailing /v1).
+# Detection order in init_wiki.py: MLX_SERVE_URL, OPENAI_BASE_URL,
+# http://127.0.0.1:11234 (mlx-serve), http://127.0.0.1:11434/v1 (Ollama),
+# http://127.0.0.1:1234/v1 (LM Studio).
 base_url = "http://127.0.0.1:11234"
 
 # Bearer token for endpoints that need one (e.g. https://api.openai.com/v1).
 # Set the literal key, or the name of an environment variable holding it.
-api_key = ""
-api_key_env = "OPENAI_API_KEY"
+# Leave both unset for local servers (mlx-serve, Ollama, LM Studio).
+# api_key = ""
+# api_key_env = "OPENAI_API_KEY"
 
 [vision]
 # Vision-capable model used by pdfrip.py (PDF transcription) and video_rip.py
@@ -27,10 +28,13 @@ api_key_env = "OPENAI_API_KEY"
 # model. Servers that do not advertise capabilities (Ollama, LM Studio,
 # OpenAI) need an explicit model, e.g. "gpt-4o" or "llava".
 model = ""
+# Optional reasoning_effort sent by pdfrip.py (omitted by default for OpenAI
+# compatibility; set e.g. "none" for mlx-serve thinking models).
+# reasoning_effort = "none"
 
 [video]
-# Optional overrides for the Apple Silicon video pipeline (video_rip.py).
-# base_url = ""             # defaults to [server].base_url
+# Optional overrides for the Apple Silicon video pipeline (video_rip.py, mlx-serve).
+# base_url = ""             # mlx-serve URL; defaults to [server].base_url
 # vision_preference = [     # model preference order when nothing is resident
 #   "mlx-community/gemma-4-e4b-it-4bit",
 #   "mlx-community/qwen3-vl-4b-it-4bit",
