@@ -6,6 +6,12 @@ The wiki is plain Markdown in a git repo. The agent writes pages, cross-referenc
 
 It works with Zettlr or Obsidian, any OpenAI-compatible model server (mlx-serve, Ollama, LM Studio, or OpenAI itself), and no cloud.
 
+## Why this harness exists (before vs. after)
+
+This scaffold came out of running a 707-page local Markdown wiki on an M3 Max (128 GB) with `mlx-serve` and a local `Qwen4-35B-A3B` 8-bit model. Around page 700, letting the model maintain `index.md`, `overview.md`, and `log.md` by hand started breaking sessions: a 27-page PDF ingest took 108 messages, 42.7 minutes, 203k peak context, 66 shell calls, and 38.4k reasoning tokens (forgetting a tool schema past 202k tokens), and a YouTube ingest hit 132 messages, 426k peak context, and 290k reasoning tokens.
+
+After moving to extensionless `[[stem|Label]]` links, auto-generated indexes from YAML `summary:` frontmatter, a ~0.9s Layer-1 pre-commit lint gate, offline `ingest_prepare.py`, and `wiki_ctl.py finalize`, the same local 35B model ingested a 67-minute Turkish YouTube episode in 35 messages, 153k peak context, 17.2k reasoning tokens, and 15 shell calls, with zero manual catalog edits. Full session numbers, failure modes, and notes on the converging 2026 LLM-wiki papers are in the lab write-up: [Scaling a Local LLM-Wiki Past 700 Pages](https://can.xn--glolu-jua30a.com/notes/scaling-local-llm-wiki/).
+
 ## What the harness does
 
 - **Two-layer lint.** Layer 1 is deterministic and model-free: dollar-sign/KaTeX hazards, wikilink hygiene, frontmatter schema, orphan pages, index freshness, and untracked raw files. It runs in under a second on 700+ pages and gates every commit through the pre-commit hook. Layer 2 is an optional semantic pass by the agent, scoped to recently touched pages.
@@ -17,8 +23,8 @@ It works with Zettlr or Obsidian, any OpenAI-compatible model server (mlx-serve,
 ## Quickstart
 
 ```bash
-git clone https://github.com/<you>/local-llm-wiki-template
-cd local-llm-wiki-template
+git clone https://github.com/cango91/llm-wiki-template.git
+cd llm-wiki-template
 python3 scripts/init_wiki.py --with-webrip --with-pdf   # detect models, install hooks, create .venv, run the lint gate
 ```
 
