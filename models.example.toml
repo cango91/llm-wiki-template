@@ -1,0 +1,37 @@
+# models.example.toml — model endpoints for the ingest pipeline.
+#
+# scripts/init_wiki.py detects a running model server (mlx-serve, Ollama,
+# LM Studio, or OPENAI_BASE_URL) and writes models.local.toml (gitignored)
+# from this template. pdfrip.py and video_rip.py read models.local.toml
+# first, then environment variables (MLX_SERVE_URL, OPENAI_BASE_URL,
+# OPENAI_API_KEY), then mlx-serve defaults.
+#
+# Every value is optional. Copy to models.local.toml and edit, or let
+# init_wiki.py do it.
+
+[server]
+# Base URL of an OpenAI-compatible server.
+# Detected defaults, in order: MLX_SERVE_URL, http://127.0.0.1:11234
+# (mlx-serve), http://127.0.0.1:11434/v1 (Ollama), http://127.0.0.1:1234/v1
+# (LM Studio), OPENAI_BASE_URL.
+base_url = "http://127.0.0.1:11234"
+
+# Bearer token for endpoints that need one (e.g. https://api.openai.com/v1).
+# Set the literal key, or the name of an environment variable holding it.
+api_key = ""
+api_key_env = "OPENAI_API_KEY"
+
+[vision]
+# Vision-capable model used by pdfrip.py (PDF transcription) and video_rip.py
+# (frame descriptions). Empty = ask the server for its first ready vision
+# model. Servers that do not advertise capabilities (Ollama, LM Studio,
+# OpenAI) need an explicit model, e.g. "gpt-4o" or "llava".
+model = ""
+
+[video]
+# Optional overrides for the Apple Silicon video pipeline (video_rip.py).
+# base_url = ""             # defaults to [server].base_url
+# vision_preference = [     # model preference order when nothing is resident
+#   "mlx-community/gemma-4-e4b-it-4bit",
+#   "mlx-community/qwen3-vl-4b-it-4bit",
+# ]

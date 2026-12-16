@@ -1,0 +1,5 @@
+trafilatura>=2.4
+readability-lxml>=0.8
+beautifulsoup4>=4.12
+lxml>=5.0
+markdownify>=1.0

@@ -1,0 +1,53 @@
+global_context: "Local LLM wiki: an LLM-maintained knowledge wiki over immutable raw sources. Pages are topics, entities, concepts, source summaries, syntheses, and query answers."
+collections:
+  wiki-core:
+    path: ./wiki
+    pattern: "*.md"
+    ignore:
+      - index.md
+      - log.md
+      - hot.md
+      - indexes/**
+    includeByDefault: true
+    context:
+      /: "Wiki root: global overview synthesis. The index catalog and log are read directly, not searched."
+  wiki-topics:
+    path: ./wiki/topics
+    pattern: "*.md"
+    context:
+      /: "Topic overviews: subject-area summaries, key subpages, open questions."
+  wiki-entities:
+    path: ./wiki/entities
+    pattern: "*.md"
+    context:
+      /: "Entities: people, organizations, places, products."
+  wiki-concepts:
+    path: ./wiki/concepts
+    pattern: "*.md"
+    context:
+      /: "Concepts: ideas, methods, frameworks, definitions."
+  wiki-sources:
+    path: ./wiki/sources
+    pattern: "*.md"
+    context:
+      /: Source summaries with provenance for ingested raw sources.
+  wiki-syntheses:
+    path: ./wiki/syntheses
+    pattern: "*.md"
+    context:
+      /: "Syntheses: analyses, comparisons, theses, connections."
+  wiki-queries:
+    path: ./wiki/queries
+    pattern: "*.md"
+    context:
+      /: Filed query answers.
+  raw-sources:
+    path: ./raw/sources
+    pattern: "*.md"
+    includeByDefault: false
+    context:
+      /: Immutable raw webrip sources and provenance; excluded from default queries.
+models:
+  embed: hf:ggml-org/embeddinggemma-300M-GGUF/embeddinggemma-300M-Q8_0.gguf
+  generate: hf:tobil/qmd-query-expansion-1.7B-gguf/qmd-query-expansion-1.7B-q4_k_m.gguf
+  rerank: hf:ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/qwen3-reranker-0.6b-q8_0.gguf

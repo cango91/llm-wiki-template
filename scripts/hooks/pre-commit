@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Pre-commit hook for the local LLM wiki (installed to .git/hooks/pre-commit).
+# Runs deterministic Layer-1 wiki lint whenever wiki/ or wiki.toml files are staged.
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+STAGED_WIKI="$(git diff --cached --name-only --diff-filter=ACMRD -- wiki/ wiki.toml || true)"
+if [[ -z "$STAGED_WIKI" ]]; then
+  exit 0
+fi
+
+PYTHON="$REPO_ROOT/.venv/bin/python"
+if [[ ! -x "$PYTHON" ]]; then
+  PYTHON="python3"
+fi
+
+exec "$PYTHON" "$REPO_ROOT/scripts/wiki_lint.py" --staged

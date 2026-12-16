@@ -1,0 +1,53 @@
+# Example crystallized channel SOP — copy this file to seed a new channel.
+#
+# Matched automatically by scripts/video_rip.py via channel_id (or channel /
+# program name) and injected into Whisper's initial_prompt, caption language,
+# frame descriptions, synthesis, and stage defaults. Edit once; every future
+# episode inherits the correction.
+
+id: example-channel
+channel_id: UCXmPLExAMPLExAMPLExAMPLExAMPL
+channel_names:
+  - "Example Channel"
+  - "Example Show"
+program: "Example Show"
+
+# --- People --------------------------------------------------------------- #
+# Bind speakers to roles here rather than trusting transcript guesses. The
+# host can be off-screen; ASR often invents names for unheard vocatives.
+host: "Example Host"
+host_role: "off-screen host; never visible on camera"
+host_aliases:
+  - "E. Host"
+  - "Example Hosterson"
+
+recurring_guests:
+  - name: "Example Guest"
+    title: "Dr."
+    role: "recurring guest; the only person visible on camera"
+    aliases:
+      - "Example Guestie"
+
+# --- ASR ------------------------------------------------------------------ #
+language: en
+
+# Spelling hints for Whisper's initial_prompt: recurring names, jargon, and
+# vocatives that ASR tends to mangle.
+whisper_prompt: "Example Host, Example Guest, Example Show"
+extra_prompt_terms:
+  - "Example Show"
+  - "Example Institute"
+
+# --- Stage defaults ------------------------------------------------------- #
+# Talking-head program: one visible person, one off-screen voice. Frame
+# descriptions add little, so skip visual analysis by default.
+skip_frames: true
+# Two voices in dialogue: diarize so speaker labels separate, then bind them
+# with the host/guest roles above rather than trusting transcript naming.
+diarize: true
+
+notes: |
+  Format: single-camera talking-head show; the host is off-screen and speaks
+  in short interjections and hand-offs. The visible guest carries the episode.
+  Corrections that must not be re-derived per session go here (e.g. a mis-heard
+  vocative, a channel named after the guest, episode length and framing).

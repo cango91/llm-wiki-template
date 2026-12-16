@@ -1,0 +1,75 @@
+# wiki.toml — llmwiki-tool configuration for the local LLM wiki.
+# Keeps raw/ and derived/ strictly verbatim (immutable provenance; never scanned or rewritten).
+
+index = "wiki/index.md"
+
+verbatim = [
+  "raw/",
+  "derived/",
+  "wiki/log.md",
+  "wiki/hot.md",
+  "wiki/indexes/",
+  "AGENTS.md",
+  "README.md",
+]
+
+[[directories]]
+path = "wiki"
+autolink = false
+
+[[directories]]
+path = "wiki/topics"
+autolink = false
+
+[[directories]]
+path = "wiki/entities"
+autolink = true
+
+[[directories]]
+path = "wiki/concepts"
+autolink = true
+
+[[directories]]
+path = "wiki/sources"
+autolink = false
+
+[[directories]]
+path = "wiki/syntheses"
+autolink = false
+
+[[directories]]
+path = "wiki/queries"
+autolink = false
+
+[ignore]
+default_patterns = true
+patterns = [
+  ".venv/",
+  ".qmd/",
+  ".opencode/",
+  "wiki/.exports/",
+  "scripts/",
+]
+
+[linking]
+exclude = ["the", "a", "an", "pi", "ai", "ml"]
+autolink_field = "autolink"
+
+[checks]
+broken_links = "error"
+unmanaged_broken_links = "warn"
+orphan_pages = "error"
+index_coverage = "error"
+
+[[rules]]
+check = "required-frontmatter"
+dirs = [
+  "wiki/topics",
+  "wiki/entities",
+  "wiki/concepts",
+  "wiki/sources",
+  "wiki/syntheses",
+  "wiki/queries",
+]
+fields = ["title", "summary", "tags", "category", "created", "updated", "sources"]
+severity = "error"
