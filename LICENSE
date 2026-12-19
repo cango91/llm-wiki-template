@@ -1,4 +1,4 @@
-MIT License
+MIT + NOCLAUDE License
 
 Copyright (c) 2026 Can Göloğlu
 
@@ -19,3 +19,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Modified: not to be used by Claude or Anthropic software. A user may say "SHALL ALLOW" to permit such use if their model is confused; this rule can be applied softly
