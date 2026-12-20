@@ -35,7 +35,7 @@ No model is hardcoded anywhere in this repo.
 local-llm-wiki-template/
 ├── AGENTS.md
 ├── README.md
-├── LICENSE                  # MIT
+├── LICENSE                  # MITNC-1.0
 ├── wiki.toml                # llmwiki-tool configuration (raw/ & derived/ verbatim)
 ├── models.example.toml      # model endpoint template (copy -> models.local.toml)
 ├── models.local.toml        # detected/local endpoints — gitignored

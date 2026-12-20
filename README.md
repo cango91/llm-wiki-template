@@ -80,4 +80,4 @@ The agent never hand-edits `index.md`, `hot.md`, `indexes/`, or the overview's a
 
 ## License
 
-MIT + NOCLAUDE — see [LICENSE](LICENSE).
+MITNC-1.0 (MIT + NO CLAUDE) — see [LICENSE](LICENSE).
